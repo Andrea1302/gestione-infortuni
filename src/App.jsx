@@ -1,17 +1,19 @@
-import { useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import { useStore } from './store/useStore';
-import Layout from './components/Layout';
-import HomePage from './pages/HomePage';
-import PlayerDetailPage from './pages/PlayerDetailPage';
-import InjuryDetailPage from './pages/InjuryDetailPage';
+import { useEffect } from "react";
+import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import { useStore } from "./store/useStore";
+import Layout from "./components/Layout";
+import HomePage from "./pages/HomePage";
+import PlayerDetailPage from "./pages/PlayerDetailPage";
+import InjuryDetailPage from "./pages/InjuryDetailPage";
 
 function App() {
-  const initializeStore = useStore(state => state.initializeStore);
+  const initializeStore = useStore((state) => state.initializeStore);
+  const initializeDarkMode = useStore((state) => state.initializeDarkMode);
 
   useEffect(() => {
+    initializeDarkMode();
     initializeStore();
-  }, [initializeStore]);
+  }, [initializeDarkMode, initializeStore]);
 
   return (
     <Router>

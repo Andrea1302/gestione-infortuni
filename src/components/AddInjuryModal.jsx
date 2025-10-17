@@ -1,82 +1,102 @@
-import { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { X, AlertTriangle, Upload } from 'lucide-react';
-import { useStore } from '../store/useStore';
-import { Injury, Document } from '../db/database';
+import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { X, AlertTriangle, Upload } from "lucide-react";
+import { useStore } from "../store/useStore";
+import { Injury, Document, INJURY_CATEGORIES } from "../db/database";
 
 export default function AddInjuryModal({ isOpen, onClose, playerId }) {
-  const addInjury = useStore(state => state.addInjury);
-  const addToast = useStore(state => state.addToast);
+  const addInjury = useStore((state) => state.addInjury);
+  const addToast = useStore((state) => state.addToast);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({
-    type: '',
-    startDate: new Date().toISOString().split('T')[0],
-    endDate: '',
-    description: '',
-    isClosed: false
+    type: "",
+    category: "muscolare", // Default
+    startDate: new Date().toISOString().split("T")[0],
+    endDate: "",
+    description: "",
+    isClosed: false,
   });
   const [selectedFiles, setSelectedFiles] = useState([]);
 
   const handleFileChange = (e) => {
     const files = Array.from(e.target.files);
-    setSelectedFiles(prev => [...prev, ...files]);
+    setSelectedFiles((prev) => [...prev, ...files]);
   };
 
   const removeFile = (index) => {
-    setSelectedFiles(prev => prev.filter((_, i) => i !== index));
+    setSelectedFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+
     if (!formData.type.trim()) {
-      addToast('Il tipo di infortunio è obbligatorio', 'warning');
+      addToast("Il tipo di infortunio è obbligatorio", "warning");
       return;
     }
 
-    const injury = new Injury(
-      playerId,
-      formData.type.trim(),
-      formData.startDate,
-      formData.description.trim()
-    );
+    setIsSubmitting(true);
 
-    // Se l'infortunio è già chiuso, impostiamo endDate e isActive
-    if (formData.isClosed && formData.endDate) {
-      injury.endDate = formData.endDate;
-      injury.isActive = false;
-    }
+    try {
+      const injury = new Injury(
+        playerId,
+        formData.type.trim(),
+        formData.category,
+        formData.startDate,
+        formData.description.trim()
+      );
 
-    const injuryId = await addInjury(injury);
-    addToast(`Infortunio "${injury.type}" registrato con successo!`, 'success');
-    
-    // Upload documents if any
-    if (selectedFiles.length > 0) {
-      const addDocument = useStore.getState().addDocument;
-      for (const file of selectedFiles) {
-        const reader = new FileReader();
-        reader.onload = async (e) => {
-          const document = new Document(
-            injuryId,
-            file.name,
-            file.type,
-            e.target.result
-          );
-          await addDocument(document);
-        };
-        reader.readAsDataURL(file);
+      if (formData.isClosed && formData.endDate) {
+        injury.endDate = formData.endDate;
+        injury.isActive = false;
       }
+
+      const injuryId = await addInjury(injury);
+
+      addToast(
+        `Infortunio "${injury.type}" registrato con successo!`,
+        "success"
+      );
+
+      if (selectedFiles.length > 0) {
+        const addDocument = useStore.getState().addDocument;
+        for (const file of selectedFiles) {
+          const reader = new FileReader();
+          reader.onload = async (e) => {
+            const document = new Document(
+              injuryId,
+              file.name,
+              file.type,
+              e.target.result
+            );
+            await addDocument(document);
+          };
+          reader.readAsDataURL(file);
+        }
+      }
+
+      setFormData({
+        type: "",
+        category: "muscolare",
+        startDate: new Date().toISOString().split("T")[0],
+        endDate: "",
+        description: "",
+        isClosed: false,
+      });
+      setSelectedFiles([]);
+
+      onClose();
+    } catch (error) {
+      console.error("Error adding injury:", error);
+      addToast("Errore durante il salvataggio", "error");
+    } finally {
+      setIsSubmitting(false);
     }
-    
-    setFormData({
-      type: '',
-      startDate: new Date().toISOString().split('T')[0],
-      endDate: '',
-      description: '',
-      isClosed: false
-    });
-    setSelectedFiles([]);
-    onClose();
   };
+
+  const selectedCategory = INJURY_CATEGORIES.find(
+    (cat) => cat.value === formData.category
+  );
 
   return (
     <AnimatePresence>
@@ -104,7 +124,8 @@ export default function AddInjuryModal({ isOpen, onClose, playerId }) {
                 </h2>
                 <button
                   onClick={onClose}
-                  className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+                  disabled={isSubmitting}
+                  className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors disabled:opacity-50"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -118,11 +139,50 @@ export default function AddInjuryModal({ isOpen, onClose, playerId }) {
                   <input
                     type="text"
                     value={formData.type}
-                    onChange={(e) => setFormData({ ...formData, type: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-                    placeholder="Es: Distorsione caviglia, Stiramento muscolare"
+                    onChange={(e) =>
+                      setFormData({ ...formData, type: e.target.value })
+                    }
+                    disabled={isSubmitting}
+                    className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white disabled:opacity-50"
+                    placeholder="Es: Distorsione caviglia, Stiramento quadricipite"
                     required
                   />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">
+                    Categoria Infortunio *
+                  </label>
+                  <div className="grid grid-cols-2 gap-3">
+                    {INJURY_CATEGORIES.map((category) => (
+                      <button
+                        key={category.value}
+                        type="button"
+                        onClick={() =>
+                          setFormData({ ...formData, category: category.value })
+                        }
+                        disabled={isSubmitting}
+                        className={`p-3 rounded-lg border-2 transition-all text-left ${
+                          formData.category === category.value
+                            ? "border-primary-500 bg-primary-50 dark:bg-primary-900/30"
+                            : "border-gray-300 dark:border-gray-600 hover:border-primary-300"
+                        } disabled:opacity-50`}
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="text-2xl">{category.icon}</span>
+                          <span
+                            className={`text-sm font-medium ${
+                              formData.category === category.value
+                                ? "text-primary-700 dark:text-primary-300"
+                                : "text-gray-700 dark:text-gray-300"
+                            }`}
+                          >
+                            {category.label}
+                          </span>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 <div>
@@ -132,8 +192,11 @@ export default function AddInjuryModal({ isOpen, onClose, playerId }) {
                   <input
                     type="date"
                     value={formData.startDate}
-                    onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                    onChange={(e) =>
+                      setFormData({ ...formData, startDate: e.target.value })
+                    }
+                    disabled={isSubmitting}
+                    className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white disabled:opacity-50"
                     required
                   />
                 </div>
@@ -143,8 +206,11 @@ export default function AddInjuryModal({ isOpen, onClose, playerId }) {
                     <input
                       type="checkbox"
                       checked={formData.isClosed}
-                      onChange={(e) => setFormData({ ...formData, isClosed: e.target.checked })}
-                      className="w-4 h-4 text-red-600 rounded focus:ring-red-500"
+                      onChange={(e) =>
+                        setFormData({ ...formData, isClosed: e.target.checked })
+                      }
+                      disabled={isSubmitting}
+                      className="w-4 h-4 text-red-600 rounded focus:ring-red-500 disabled:opacity-50"
                     />
                     <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">
                       Infortunio già risolto (storico)
@@ -160,9 +226,12 @@ export default function AddInjuryModal({ isOpen, onClose, playerId }) {
                     <input
                       type="date"
                       value={formData.endDate}
-                      onChange={(e) => setFormData({ ...formData, endDate: e.target.value })}
+                      onChange={(e) =>
+                        setFormData({ ...formData, endDate: e.target.value })
+                      }
                       min={formData.startDate}
-                      className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                      disabled={isSubmitting}
+                      className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white disabled:opacity-50"
                       required={formData.isClosed}
                     />
                   </div>
@@ -174,8 +243,11 @@ export default function AddInjuryModal({ isOpen, onClose, playerId }) {
                   </label>
                   <textarea
                     value={formData.description}
-                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
+                    onChange={(e) =>
+                      setFormData({ ...formData, description: e.target.value })
+                    }
+                    disabled={isSubmitting}
+                    className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-transparent bg-white dark:bg-gray-700 text-gray-900 dark:text-white disabled:opacity-50"
                     placeholder="Dettagli aggiuntivi sull'infortunio..."
                     rows="3"
                   />
@@ -192,27 +264,42 @@ export default function AddInjuryModal({ isOpen, onClose, playerId }) {
                       multiple
                       accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
                       onChange={handleFileChange}
+                      disabled={isSubmitting}
                       className="hidden"
                     />
                     <label
                       htmlFor="file-upload"
-                      className="flex flex-col items-center cursor-pointer"
+                      className={`flex flex-col items-center ${
+                        isSubmitting
+                          ? "cursor-not-allowed opacity-50"
+                          : "cursor-pointer"
+                      }`}
                     >
                       <Upload className="w-8 h-8 text-gray-400 mb-2" />
-                      <span className="text-sm text-gray-600 dark:text-gray-400">Clicca per caricare documenti</span>
-                      <span className="text-xs text-gray-500 mt-1 dark:text-gray-400">PDF, immagini, documenti Word</span>
+                      <span className="text-sm text-gray-600 dark:text-gray-400">
+                        Clicca per caricare documenti
+                      </span>
+                      <span className="text-xs text-gray-500 mt-1 dark:text-gray-400">
+                        PDF, immagini, documenti Word
+                      </span>
                     </label>
                   </div>
-                  
+
                   {selectedFiles.length > 0 && (
                     <div className="mt-4 flex flex-wrap gap-2">
                       {selectedFiles.map((file, index) => (
-                        <div key={index} className="flex items-center justify-between bg-gray-50 dark:bg-gray-700 p-2 rounded-lg">
-                          <span className="text-sm text-gray-700 dark:text-gray-300 truncate flex-1">{file.name}</span>
+                        <div
+                          key={index}
+                          className="flex items-center justify-between bg-gray-50 dark:bg-gray-700 p-2 rounded-lg"
+                        >
+                          <span className="text-sm text-gray-700 dark:text-gray-300 truncate flex-1">
+                            {file.name}
+                          </span>
                           <button
                             type="button"
                             onClick={() => removeFile(index)}
-                            className="ml-2 text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-500"
+                            disabled={isSubmitting}
+                            className="ml-2 text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-500 disabled:opacity-50"
                           >
                             <X className="w-4 h-4" />
                           </button>
@@ -226,15 +313,17 @@ export default function AddInjuryModal({ isOpen, onClose, playerId }) {
                   <button
                     type="button"
                     onClick={onClose}
-                    className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                    disabled={isSubmitting}
+                    className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 dark:text-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors disabled:opacity-50"
                   >
                     Annulla
                   </button>
                   <button
                     type="submit"
-                    className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-semibold"
+                    disabled={isSubmitting}
+                    className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    Aggiungi
+                    {isSubmitting ? "Salvataggio..." : "Aggiungi"}
                   </button>
                 </div>
               </form>

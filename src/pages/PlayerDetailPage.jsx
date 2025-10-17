@@ -1,41 +1,57 @@
-import { useState, useEffect } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { ArrowLeft, Plus, Calendar, AlertCircle, CheckCircle, XCircle, Eye } from 'lucide-react';
-import { useStore } from '../store/useStore';
-import AddInjuryModal from '../components/AddInjuryModal';
-import InjuryDetailsModal from '../components/InjuryDetailsModal';
-import PlayerCalendar from '../components/PlayerCalendar';
+import { useState, useEffect } from "react";
+import { useParams, Link } from "react-router-dom";
+import { motion } from "framer-motion";
+import {
+  ArrowLeft,
+  Plus,
+  Calendar,
+  AlertCircle,
+  CheckCircle,
+  XCircle,
+  Eye,
+} from "lucide-react";
+import { useStore } from "../store/useStore";
+import AddInjuryModal from "../components/AddInjuryModal";
+import InjuryDetailsModal from "../components/InjuryDetailsModal";
+import PlayerCalendar from "../components/PlayerCalendar";
+import { INJURY_CATEGORIES } from "../db/database";
 
 export default function PlayerDetailPage() {
   const { playerId } = useParams();
-  const navigate = useNavigate();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [detailsModalOpen, setDetailsModalOpen] = useState(false);
   const [selectedInjury, setSelectedInjury] = useState(null);
-  
-  const players = useStore(state => state.players);
-  const injuries = useStore(state => state.injuries);
-  const loadPlayers = useStore(state => state.loadPlayers);
-  const loadInjuries = useStore(state => state.loadInjuries);
-  const closeInjury = useStore(state => state.closeInjury);
-  const deleteInjury = useStore(state => state.deleteInjury);
-  const addToast = useStore(state => state.addToast);
-  const setConfirmDialog = useStore(state => state.setConfirmDialog);
+  const [refreshKey, setRefreshKey] = useState(0);
 
-  const player = players.find(p => p.id === parseInt(playerId));
-  const playerInjuries = injuries.filter(inj => inj.playerId === parseInt(playerId));
+  const players = useStore((state) => state.players);
+  const injuries = useStore((state) => state.injuries);
+  const loadPlayers = useStore((state) => state.loadPlayers);
+  const loadInjuries = useStore((state) => state.loadInjuries);
+  const closeInjury = useStore((state) => state.closeInjury);
+  const deleteInjury = useStore((state) => state.deleteInjury);
+  const addToast = useStore((state) => state.addToast);
+  const setConfirmDialog = useStore((state) => state.setConfirmDialog);
+
+  const player = players.find((p) => p.id === parseInt(playerId));
+  const playerInjuries = injuries.filter(
+    (inj) => inj.playerId === parseInt(playerId)
+  );
 
   useEffect(() => {
     loadPlayers();
     loadInjuries(parseInt(playerId));
-  }, [playerId, loadPlayers, loadInjuries]);
+  }, [playerId, loadPlayers, loadInjuries, refreshKey]);
 
   if (!player) {
     return (
       <div className="text-center py-12">
-        <p className="text-xl text-gray-600 dark:text-gray-400">Giocatore non trovato</p>
-        <Link to="/" className="text-primary-600 dark:text-primary-400 hover:underline mt-4 inline-block">
+        <p className="text-xl text-gray-600 dark:text-gray-400">
+          Giocatore non trovato
+        </p>
+        <Link
+          to="/"
+          className="text-primary-600 dark:text-primary-400 hover:underline mt-4 inline-block"
+        >
           Torna alla home
         </Link>
       </div>
@@ -44,14 +60,15 @@ export default function PlayerDetailPage() {
 
   const handleCloseInjury = async (injuryId, injuryType) => {
     setConfirmDialog({
-      title: 'Chiudi Infortunio',
+      title: "Chiudi Infortunio",
       message: `Vuoi chiudere l'infortunio "${injuryType}"? L'infortunio verrà spostato nello storico.`,
-      type: 'info',
-      confirmText: 'Chiudi',
+      type: "info",
+      confirmText: "Chiudi",
       onConfirm: async () => {
-        await closeInjury(injuryId, new Date().toISOString().split('T')[0]);
-        addToast(`Infortunio "${injuryType}" chiuso con successo!`, 'success');
-      }
+        await closeInjury(injuryId, new Date().toISOString().split("T")[0]);
+        addToast(`Infortunio "${injuryType}" chiuso con successo!`, "success");
+        setRefreshKey((prev) => prev + 1);
+      },
     });
   };
 
@@ -62,23 +79,28 @@ export default function PlayerDetailPage() {
 
   const handleDeleteInjury = async (injuryId, injuryType) => {
     setConfirmDialog({
-      title: 'Elimina Infortunio',
+      title: "Elimina Infortunio",
       message: `Sei sicuro di voler eliminare "${injuryType}"? Tutte le note e i documenti associati verranno eliminati definitivamente.`,
-      type: 'delete',
-      confirmText: 'Elimina',
+      type: "delete",
+      confirmText: "Elimina",
       onConfirm: async () => {
         await deleteInjury(injuryId);
-        addToast(`Infortunio "${injuryType}" eliminato`, 'info');
-      }
+        addToast(`Infortunio "${injuryType}" eliminato`, "info");
+        setRefreshKey((prev) => prev + 1);
+      },
     });
   };
 
-  const activeInjuries = playerInjuries.filter(inj => inj.isActive);
-  const closedInjuries = playerInjuries.filter(inj => !inj.isActive);
+  const handleModalClose = () => {
+    setIsModalOpen(false);
+    setRefreshKey((prev) => prev + 1);
+  };
+
+  const activeInjuries = playerInjuries.filter((inj) => inj.isActive);
+  const closedInjuries = playerInjuries.filter((inj) => !inj.isActive);
 
   return (
     <div>
-      {/* Header */}
       <div className="mb-8">
         <Link
           to="/"
@@ -91,11 +113,15 @@ export default function PlayerDetailPage() {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
             <div className="w-20 h-20 bg-gradient-to-br from-primary-400 to-primary-600 rounded-full flex items-center justify-center text-white text-3xl font-bold shadow-lg">
-              {player.number || '?'}
+              {player.number || "?"}
             </div>
             <div>
-              <h1 className="text-4xl font-bold text-gray-800 dark:text-white">{player.name}</h1>
-              <p className="text-xl text-gray-600 dark:text-gray-400">{player.position || 'N/A'}</p>
+              <h1 className="text-4xl font-bold text-gray-800 dark:text-white">
+                {player.name}
+              </h1>
+              <p className="text-xl text-gray-600 dark:text-gray-400">
+                {player.position || "N/A"}
+              </p>
             </div>
           </div>
 
@@ -111,7 +137,6 @@ export default function PlayerDetailPage() {
         </div>
       </div>
 
-      {/* Active Injuries */}
       <div className="mb-8">
         <h2 className="text-2xl font-bold text-gray-800 dark:text-white mb-4 flex items-center gap-2">
           <AlertCircle className="w-6 h-6 text-red-600 dark:text-red-500" />
@@ -121,12 +146,16 @@ export default function PlayerDetailPage() {
         {activeInjuries.length === 0 ? (
           <div className="bg-green-50 dark:bg-green-900/20 border-2 border-green-200 dark:border-green-700 rounded-xl p-6 text-center">
             <CheckCircle className="w-12 h-12 text-green-600 dark:text-green-500 mx-auto mb-3" />
-            <p className="text-lg font-semibold text-green-800 dark:text-green-300">Nessun infortunio attivo!</p>
-            <p className="text-green-600 dark:text-green-400">Il giocatore è disponibile</p>
+            <p className="text-lg font-semibold text-green-800 dark:text-green-300">
+              Nessun infortunio attivo!
+            </p>
+            <p className="text-green-600 dark:text-green-400">
+              Il giocatore è disponibile
+            </p>
           </div>
         ) : (
           <div className="grid gap-4">
-            {activeInjuries.map(injury => (
+            {activeInjuries.map((injury) => (
               <motion.div
                 key={injury.id}
                 initial={{ opacity: 0, x: -20 }}
@@ -135,15 +164,32 @@ export default function PlayerDetailPage() {
               >
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
-                    <h3 className="text-xl font-bold text-gray-800 dark:text-white">{injury.type}</h3>
+                    <div className="flex items-center gap-2 mb-2">
+                      <h3 className="text-xl font-bold text-gray-800 dark:text-white">
+                        {injury.type}
+                      </h3>
+                      {(() => {
+                        const category = INJURY_CATEGORIES.find(
+                          (cat) => cat.value === (injury.category || "altro")
+                        );
+                        return category ? (
+                          <span className="text-lg" title={category.label}>
+                            {category.icon}
+                          </span>
+                        ) : null;
+                      })()}
+                    </div>
                     <p className="text-gray-600 dark:text-gray-400 mt-1">
-                      Iniziato il: {new Date(injury.startDate).toLocaleDateString('it-IT')}
+                      Iniziato il:{" "}
+                      {new Date(injury.startDate).toLocaleDateString("it-IT")}
                     </p>
                     {injury.description && (
-                      <p className="text-gray-700 dark:text-gray-300 mt-2">{injury.description}</p>
+                      <p className="text-gray-700 dark:text-gray-300 mt-2">
+                        {injury.description}
+                      </p>
                     )}
                   </div>
-                  
+
                   <div className="flex gap-2">
                     <button
                       onClick={() => handleViewDetails(injury)}
@@ -181,7 +227,6 @@ export default function PlayerDetailPage() {
         )}
       </div>
 
-      {/* Closed Injuries */}
       {closedInjuries.length > 0 && (
         <div>
           <h2 className="text-2xl font-bold text-gray-800 dark:text-white mb-4 flex items-center gap-2">
@@ -190,7 +235,7 @@ export default function PlayerDetailPage() {
           </h2>
 
           <div className="grid gap-4">
-            {closedInjuries.map(injury => (
+            {closedInjuries.map((injury) => (
               <motion.div
                 key={injury.id}
                 initial={{ opacity: 0, x: -20 }}
@@ -199,18 +244,29 @@ export default function PlayerDetailPage() {
               >
                 <div className="flex items-start justify-between">
                   <div className="flex-1">
-                    <h3 className="text-xl font-bold text-gray-800 dark:text-white">{injury.type}</h3>
+                    <h3 className="text-xl font-bold text-gray-800 dark:text-white">
+                      {injury.type}
+                    </h3>
                     <p className="text-gray-600 dark:text-gray-400 mt-1">
-                      {new Date(injury.startDate).toLocaleDateString('it-IT')} - {new Date(injury.endDate).toLocaleDateString('it-IT')}
+                      {new Date(injury.startDate).toLocaleDateString("it-IT")} -{" "}
+                      {new Date(injury.endDate).toLocaleDateString("it-IT")}
                     </p>
                     <p className="text-sm text-green-600 dark:text-green-400 font-semibold mt-1">
-                      Durata: {Math.ceil((new Date(injury.endDate) - new Date(injury.startDate)) / (1000 * 60 * 60 * 24))} giorni
+                      Durata:{" "}
+                      {Math.ceil(
+                        (new Date(injury.endDate) -
+                          new Date(injury.startDate)) /
+                          (1000 * 60 * 60 * 24)
+                      )}{" "}
+                      giorni
                     </p>
                     {injury.description && (
-                      <p className="text-gray-700 dark:text-gray-300 mt-2">{injury.description}</p>
+                      <p className="text-gray-700 dark:text-gray-300 mt-2">
+                        {injury.description}
+                      </p>
                     )}
                   </div>
-                  
+
                   <div className="flex gap-2">
                     <button
                       onClick={() => handleViewDetails(injury)}
@@ -241,7 +297,6 @@ export default function PlayerDetailPage() {
         </div>
       )}
 
-      {/* Player Calendar - All injuries overview */}
       {playerInjuries.length > 0 && (
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -249,13 +304,16 @@ export default function PlayerDetailPage() {
           transition={{ delay: 0.3 }}
           className="mt-8"
         >
-          <PlayerCalendar playerId={parseInt(playerId)} injuries={playerInjuries} />
+          <PlayerCalendar
+            playerId={parseInt(playerId)}
+            injuries={playerInjuries}
+          />
         </motion.div>
       )}
 
       <AddInjuryModal
         isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
+        onClose={handleModalClose}
         playerId={parseInt(playerId)}
       />
 

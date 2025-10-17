@@ -9,8 +9,8 @@ function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1400,
     height: 900,
-    minWidth: 800,
-    minHeight: 600,
+    minWidth: 1200,
+    minHeight: 800,
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
@@ -19,13 +19,14 @@ function createWindow() {
     },
     icon: path.join(__dirname, "../assets/icon.png"),
     title: "Player Injury Tracker",
-    backgroundColor: "#ffffff",
+    backgroundColor: "#f9fafb", // Grigio chiaro per evitare flash bianco
     show: false, // Non mostrare finché non è pronta
   });
 
-  // Mostra la finestra quando è pronta
+  // Mostra la finestra quando è pronta per evitare "flash"
   mainWindow.once("ready-to-show", () => {
     mainWindow.show();
+    mainWindow.focus(); // Focus automatico
   });
 
   // Carica l'app

@@ -1,5 +1,5 @@
-import { create } from 'zustand';
-import { db } from '../db/database';
+import { create } from "zustand";
+import { db } from "../db/database";
 
 export const useStore = create((set, get) => ({
   // State
@@ -12,7 +12,7 @@ export const useStore = create((set, get) => ({
   isLoading: false,
   toasts: [],
   confirmDialog: null,
-  darkMode: localStorage.getItem('darkMode') === 'true' || false,
+  darkMode: localStorage.getItem("darkMode") === "true" || false,
 
   // Player actions
   loadPlayers: async () => {
@@ -33,14 +33,17 @@ export const useStore = create((set, get) => ({
   },
 
   deletePlayer: async (id) => {
-    // Delete all related injuries and notes
-    const playerInjuries = await db.injuries.where('playerId').equals(id).toArray();
-    const injuryIds = playerInjuries.map(inj => inj.id);
-    
-    await db.dailyNotes.where('injuryId').anyOf(injuryIds).delete();
-    await db.injuries.where('playerId').equals(id).delete();
+    const playerInjuries = await db.injuries
+      .where("playerId")
+      .equals(id)
+      .toArray();
+    const injuryIds = playerInjuries.map((inj) => inj.id);
+
+    await db.dailyNotes.where("injuryId").anyOf(injuryIds).delete();
+    await db.documents.where("injuryId").anyOf(injuryIds).delete();
+    await db.injuries.where("playerId").equals(id).delete();
     await db.players.delete(id);
-    
+
     await get().loadPlayers();
   },
 
@@ -51,7 +54,7 @@ export const useStore = create((set, get) => ({
     set({ isLoading: true });
     let injuries;
     if (playerId) {
-      injuries = await db.injuries.where('playerId').equals(playerId).toArray();
+      injuries = await db.injuries.where("playerId").equals(playerId).toArray();
     } else {
       injuries = await db.injuries.toArray();
     }
@@ -75,7 +78,8 @@ export const useStore = create((set, get) => ({
   },
 
   deleteInjury: async (id) => {
-    await db.dailyNotes.where('injuryId').equals(id).delete();
+    await db.dailyNotes.where("injuryId").equals(id).delete();
+    await db.documents.where("injuryId").equals(id).delete();
     await db.injuries.delete(id);
     await get().loadInjuries();
   },
@@ -85,22 +89,63 @@ export const useStore = create((set, get) => ({
   // Daily notes actions
   loadDailyNotes: async (injuryId) => {
     set({ isLoading: true });
-    const notes = await db.dailyNotes.where('injuryId').equals(injuryId).toArray();
+    const notes = await db.dailyNotes
+      .where("injuryId")
+      .equals(injuryId)
+      .toArray();
     set({ dailyNotes: notes, isLoading: false });
   },
 
-  addOrUpdateDailyNote: async (injuryId, date, status, notes) => {
+  addDailyNote: async (note) => {
+    const id = await db.dailyNotes.add(note);
+    await get().loadDailyNotes(note.injuryId);
+    return id;
+  },
+
+  updateDailyNote: async (id, updates) => {
+    await db.dailyNotes.update(id, updates);
+    const note = await db.dailyNotes.get(id);
+    if (note) {
+      await get().loadDailyNotes(note.injuryId);
+    }
+  },
+
+  addOrUpdateDailyNote: async (
+    injuryId,
+    date,
+    status,
+    notes,
+    matchDetails = ""
+  ) => {
     const existing = await db.dailyNotes
-      .where('[injuryId+date]')
+      .where("[injuryId+date]")
       .equals([injuryId, date])
       .first();
 
+    const missedTraining = ["riposo", "terapia"].includes(status);
+    const missedMatch = status === "partita_saltata";
+
     if (existing) {
-      await db.dailyNotes.update(existing.id, { status, notes });
+      await db.dailyNotes.update(existing.id, {
+        status,
+        notes,
+        matchDetails,
+        missedTraining,
+        missedMatch,
+      });
     } else {
-      await db.dailyNotes.add({ injuryId, date, status, notes });
+      await db.dailyNotes.add({
+        injuryId,
+        date,
+        status,
+        notes,
+        matchDetails,
+        missedTraining,
+        missedMatch,
+        createdAt: new Date().toISOString(),
+      });
     }
-    
+
     await get().loadDailyNotes(injuryId);
   },
 
@@ -112,7 +157,10 @@ export const useStore = create((set, get) => ({
   // Document actions
   loadDocuments: async (injuryId) => {
     set({ isLoading: true });
-    const documents = await db.documents.where('injuryId').equals(injuryId).toArray();
+    const documents = await db.documents
+      .where("injuryId")
+      .equals(injuryId)
+      .toArray();
     set({ documents, isLoading: false });
   },
 
@@ -128,17 +176,17 @@ export const useStore = create((set, get) => ({
   },
 
   // Toast notifications
-  addToast: (message, type = 'info') => {
+  addToast: (message, type = "info") => {
     const id = Date.now();
-    set(state => ({
-      toasts: [...state.toasts, { id, message, type }]
+    set((state) => ({
+      toasts: [...state.toasts, { id, message, type }],
     }));
     setTimeout(() => get().removeToast(id), 5000);
   },
 
   removeToast: (id) => {
-    set(state => ({
-      toasts: state.toasts.filter(t => t.id !== id)
+    set((state) => ({
+      toasts: state.toasts.filter((t) => t.id !== id),
     }));
   },
 
@@ -148,19 +196,19 @@ export const useStore = create((set, get) => ({
   // Dark mode
   toggleDarkMode: () => {
     const newDarkMode = !get().darkMode;
-    localStorage.setItem('darkMode', newDarkMode.toString());
+    localStorage.setItem("darkMode", newDarkMode.toString());
     set({ darkMode: newDarkMode });
     if (newDarkMode) {
-      document.documentElement.classList.add('dark');
+      document.documentElement.classList.add("dark");
     } else {
-      document.documentElement.classList.remove('dark');
+      document.documentElement.classList.remove("dark");
     }
   },
 
   initializeDarkMode: () => {
-    const darkMode = localStorage.getItem('darkMode') === 'true';
+    const darkMode = localStorage.getItem("darkMode") === "true";
     if (darkMode) {
-      document.documentElement.classList.add('dark');
+      document.documentElement.classList.add("dark");
     }
   },
 
@@ -168,5 +216,5 @@ export const useStore = create((set, get) => ({
   initializeStore: async () => {
     await get().loadPlayers();
     await get().loadInjuries();
-  }
+  },
 }));

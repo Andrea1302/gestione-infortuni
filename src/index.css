@@ -6,13 +6,74 @@
   body {
     @apply bg-gradient-to-br from-gray-50 via-blue-50/30 to-gray-50 text-gray-900 antialiased;
   }
-  
+
   * {
     @apply transition-colors duration-200;
   }
 }
 
-/* Calendar custom styles */
+/* ============================================ */
+/* STILI CALENDARIO - STATI RECUPERO (7 STATI) */
+/* ============================================ */
+
+/* Differenziato - Arancione */
+.react-calendar__tile.note-differenziato {
+  background-color: #fed7aa !important;
+  border: 2px solid #f97316 !important;
+}
+
+/* Riposo - Rosso (Allenamento Saltato) */
+.react-calendar__tile.note-riposo {
+  background-color: #fecaca !important;
+  border: 2px solid #ef4444 !important;
+}
+
+/* Allenamento Parziale - Giallo */
+.react-calendar__tile.note-allenamento_parziale {
+  background-color: #fef08a !important;
+  border: 2px solid #eab308 !important;
+}
+
+/* Allenamento Completo - Verde */
+.react-calendar__tile.note-allenamento_completo {
+  background-color: #bbf7d0 !important;
+  border: 2px solid #22c55e !important;
+}
+
+/* Solo Terapia - Blu (Allenamento Saltato) */
+.react-calendar__tile.note-terapia {
+  background-color: #bfdbfe !important;
+  border: 2px solid #3b82f6 !important;
+}
+
+/* Ha Giocato Partita - Viola */
+.react-calendar__tile.note-partita {
+  background-color: #e9d5ff !important;
+  border: 2px solid #a855f7 !important;
+}
+
+/* Partita Saltata - Rosa (Partita Saltata) */
+.react-calendar__tile.note-partita_saltata {
+  background-color: #fbcfe8 !important;
+  border: 2px solid #ec4899 !important;
+}
+
+/* Periodo Infortunio (senza note) - Grigio chiaro */
+.react-calendar__tile.injury-range {
+  background-color: #f3f4f6 !important;
+  border: 1px solid #d1d5db !important;
+}
+
+/* Dark mode - Periodo Infortunio */
+.dark .react-calendar__tile.injury-range {
+  background-color: #374151 !important;
+  border: 1px solid #4b5563 !important;
+}
+
+/* ============================================ */
+/* STILI GENERALI CALENDARIO */
+/* ============================================ */
+
 .react-calendar {
   @apply w-full border-none shadow-md rounded-lg;
 }
@@ -37,42 +98,91 @@
   @apply bg-yellow-100 font-bold ring-2 ring-yellow-400;
 }
 
-/* Note status colors */
-.note-differenziato {
-  @apply bg-orange-100 border-2 border-orange-400 shadow-sm;
+/* ============================================ */
+/* DARK MODE - STILI CALENDARIO */
+/* ============================================ */
+
+.dark .react-calendar {
+  @apply bg-gray-800 text-white;
 }
 
-.note-riposo {
-  @apply bg-red-100 border-2 border-red-400 shadow-sm;
+.dark .react-calendar__navigation button {
+  @apply text-gray-200 hover:text-primary-400;
 }
 
-.note-allenamento {
-  @apply bg-green-100 border-2 border-green-400 shadow-sm;
+.dark .react-calendar__tile {
+  @apply text-gray-200 hover:bg-gray-700;
 }
 
-.note-terapia {
-  @apply bg-blue-100 border-2 border-blue-400 shadow-sm;
+.dark .react-calendar__tile--active {
+  @apply bg-primary-500 text-white hover:bg-primary-600;
 }
 
-/* Injury range */
-.injury-range {
-  @apply bg-gray-100 border border-gray-300;
+.dark .react-calendar__tile--now {
+  @apply bg-yellow-900 text-yellow-100 ring-yellow-600;
 }
 
-/* Scrollbar */
+/* ============================================ */
+/* SCROLLBAR PERSONALIZZATA */
+/* ============================================ */
+
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
 ::-webkit-scrollbar-track {
-  @apply bg-gray-100;
+  @apply bg-gray-100 dark:bg-gray-800;
 }
 
 ::-webkit-scrollbar-thumb {
-  @apply bg-gray-400 rounded-full;
+  @apply bg-gray-400 dark:bg-gray-600 rounded-full;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  @apply bg-gray-500;
+  @apply bg-gray-500 dark:bg-gray-500;
+}
+
+/* ============================================ */
+/* UTILITY CLASSES EXTRA */
+/* ============================================ */
+
+/* Animazioni fluide */
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-slide-in {
+  animation: slideIn 0.3s ease-out;
+}
+
+/* Gradient text */
+.text-gradient {
+  @apply bg-gradient-to-r from-primary-600 to-blue-600 bg-clip-text text-transparent;
+}
+
+/* Card hover effect */
+.card-hover {
+  @apply transition-all duration-300 hover:shadow-xl hover:-translate-y-1;
+}
+
+/* Reset completo per modali */
+.fixed[style*="z-index: 9998"],
+.fixed[style*="z-index: 9999"] {
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+/* Previeni overflow quando modale aperta */
+body:has(.fixed[style*="z-index: 9998"]) {
+  overflow: hidden !important;
+  margin: 0 !important;
+  padding: 0 !important;
 }
