@@ -39,6 +39,7 @@ app/.env.local
 app/.env.*.local
 
 # Environment variables
+.env.production
 .env
 .env.local
 .env.development.local

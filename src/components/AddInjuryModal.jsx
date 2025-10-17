@@ -3,11 +3,18 @@ import { motion, AnimatePresence } from "framer-motion";
 import { X, AlertTriangle, Upload } from "lucide-react";
 import { useStore } from "../store/useStore";
 import { Injury, Document, INJURY_CATEGORIES } from "../db/database";
+import { hasPermission, PERMISSIONS } from "../utils/permissions";
 
 export default function AddInjuryModal({ isOpen, onClose, playerId }) {
   const addInjury = useStore((state) => state.addInjury);
   const addToast = useStore((state) => state.addToast);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const userProfile = useStore((state) => state.userProfile);
+
+  // Controlla permesso
+  if (!hasPermission(userProfile?.role, PERMISSIONS.CREATE_INJURY)) {
+    return null; // Non mostrare il modal se non ha permesso
+  }
   const [formData, setFormData] = useState({
     type: "",
     category: "muscolare", // Default

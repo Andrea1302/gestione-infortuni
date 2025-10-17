@@ -7,11 +7,23 @@ import {
   Upload,
   Moon,
   Sun,
+  LogOut,
+  User,
+  Users,
+  BarChart3,
+  Clock,
 } from "lucide-react";
 import { exportData, importData, resetDatabase } from "../db/database";
 import { useStore } from "../store/useStore";
-import Toast from "./Toast"; // ✅ CORRETTO
+import Toast from "./Toast";
 import ConfirmDialog from "./ConfirmDialog";
+import {
+  hasPermission,
+  PERMISSIONS,
+  ROLE_ICONS,
+  ROLE_LABELS,
+} from "../utils/permissions";
+import { useState, useEffect } from "react";
 
 export default function Layout({ children }) {
   const navigate = useNavigate();
@@ -20,6 +32,8 @@ export default function Layout({ children }) {
   const setConfirmDialog = useStore((state) => state.setConfirmDialog);
   const darkMode = useStore((state) => state.darkMode);
   const toggleDarkMode = useStore((state) => state.toggleDarkMode);
+  const logoutUser = useStore((state) => state.logoutUser);
+  const userProfile = useStore((state) => state.userProfile);
 
   const handleExport = async () => {
     try {
@@ -105,56 +119,131 @@ export default function Layout({ children }) {
       <header className="bg-white dark:bg-gray-800 shadow-md border-b border-gray-200 dark:border-gray-700 transition-colors duration-300">
         <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
+            {/* Logo */}
             <Link
               to="/"
               className="flex items-center gap-3 hover:opacity-80 transition-opacity"
             >
               <Activity className="w-8 h-8 text-primary-600 dark:text-primary-400" />
               <h1 className="text-2xl font-bold text-gray-800 dark:text-white">
-                🩹 Player Injury Tracker
+                Player Injury Tracker
               </h1>
             </Link>
 
-            <div className="flex items-center gap-2">
-              <Link
-                to="/"
-                className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
-                title="Home"
-              >
-                <Home className="w-6 h-6 text-gray-600 dark:text-gray-300" />
-              </Link>
-              <button
-                onClick={toggleDarkMode}
-                className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors group"
-                title={darkMode ? "Modalità Chiara" : "Modalità Scura"}
-              >
-                {darkMode ? (
-                  <Sun className="w-5 h-5 text-yellow-500" />
-                ) : (
-                  <Moon className="w-5 h-5 text-gray-500 group-hover:text-primary-600" />
+            {/* Right side: User info + Actions */}
+            <div className="flex items-center gap-4">
+              {/* User info e logout */}
+              {userProfile && (
+                <>
+                  <div className="flex items-center gap-3 px-4 py-2 bg-gray-100 dark:bg-gray-700 rounded-lg">
+                    <User className="w-5 h-5 text-primary-600 dark:text-primary-400" />
+                    <div className="flex flex-col">
+                      <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                        {userProfile.displayName}
+                      </span>
+                      <span className="text-xs text-gray-500 dark:text-gray-400">
+                        {ROLE_ICONS[userProfile.role]}{" "}
+                        {ROLE_LABELS[userProfile.role]}
+                      </span>
+                    </div>
+                    <button
+                      onClick={() => {
+                        if (window.confirm("Vuoi effettuare il logout?")) {
+                          logoutUser();
+                        }
+                      }}
+                      className="p-1.5 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors group"
+                      title="Logout"
+                    >
+                      <LogOut className="w-4 h-4 text-gray-500 dark:text-gray-400 group-hover:text-red-600" />
+                    </button>
+                  </div>
+
+                  <div className="h-8 w-px bg-gray-300 dark:bg-gray-600"></div>
+                </>
+              )}
+
+              {/* Action buttons */}
+              <div className="flex items-center gap-2">
+                {/* Home */}
+                <Link
+                  to="/"
+                  className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors"
+                  title="Home"
+                >
+                  <Home className="w-6 h-6 text-gray-600 dark:text-gray-300" />
+                </Link>
+
+                {/* Dashboard - Solo se ha permesso VIEW_STATISTICS */}
+                {hasPermission(
+                  userProfile?.role,
+                  PERMISSIONS.VIEW_STATISTICS
+                ) && (
+                  <Link
+                    to="/dashboard"
+                    className="p-2 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors group"
+                    title="Dashboard"
+                  >
+                    <BarChart3 className="w-6 h-6 text-gray-600 dark:text-gray-300 group-hover:text-blue-600 dark:group-hover:text-blue-400" />
+                  </Link>
                 )}
-              </button>
-              <button
-                onClick={handleExport}
-                className="p-2 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors group"
-                title="Esporta Dati"
-              >
-                <Download className="w-5 h-5 text-gray-500 dark:text-gray-400 group-hover:text-blue-600" />
-              </button>
-              <button
-                onClick={handleImport}
-                className="p-2 hover:bg-green-50 dark:hover:bg-green-900/30 rounded-lg transition-colors group"
-                title="Importa Dati"
-              >
-                <Upload className="w-5 h-5 text-gray-500 dark:text-gray-400 group-hover:text-green-600" />
-              </button>
-              <button
-                onClick={handleReset}
-                className="p-2 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors group"
-                title="Reset Database"
-              >
-                <Trash2 className="w-5 h-5 text-gray-500 dark:text-gray-400 group-hover:text-red-600" />
-              </button>
+
+                {/* Gestione Utenti + Badge Pending - Solo Admin */}
+                {userProfile?.role === "admin" && (
+                  <>
+                    <Link
+                      to="/users"
+                      className="p-2 hover:bg-purple-50 dark:hover:bg-purple-900/30 rounded-lg transition-colors group"
+                      title="Gestione Utenti"
+                    >
+                      <Users className="w-6 h-6 text-gray-600 dark:text-gray-300 group-hover:text-purple-600 dark:group-hover:text-purple-400" />
+                    </Link>
+
+                    {/* Badge Utenti Pending */}
+                    <PendingUsersBadge />
+                  </>
+                )}
+
+                {/* Dark Mode Toggle */}
+                <button
+                  onClick={toggleDarkMode}
+                  className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition-colors group"
+                  title={darkMode ? "Modalità Chiara" : "Modalità Scura"}
+                >
+                  {darkMode ? (
+                    <Sun className="w-5 h-5 text-yellow-500" />
+                  ) : (
+                    <Moon className="w-5 h-5 text-gray-500 group-hover:text-primary-600" />
+                  )}
+                </button>
+
+                {/* Export */}
+                <button
+                  onClick={handleExport}
+                  className="p-2 hover:bg-blue-50 dark:hover:bg-blue-900/30 rounded-lg transition-colors group"
+                  title="Esporta Dati"
+                >
+                  <Download className="w-5 h-5 text-gray-500 dark:text-gray-400 group-hover:text-blue-600" />
+                </button>
+
+                {/* Import */}
+                <button
+                  onClick={handleImport}
+                  className="p-2 hover:bg-green-50 dark:hover:bg-green-900/30 rounded-lg transition-colors group"
+                  title="Importa Dati"
+                >
+                  <Upload className="w-5 h-5 text-gray-500 dark:text-gray-400 group-hover:text-green-600" />
+                </button>
+
+                {/* Reset */}
+                <button
+                  onClick={handleReset}
+                  className="p-2 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors group"
+                  title="Reset Database"
+                >
+                  <Trash2 className="w-5 h-5 text-gray-500 dark:text-gray-400 group-hover:text-red-600" />
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -169,5 +258,41 @@ export default function Layout({ children }) {
       {/* Confirm Dialog */}
       <ConfirmDialog />
     </div>
+  );
+}
+
+// ==========================================
+// Componente Badge Utenti Pending
+// ==========================================
+function PendingUsersBadge() {
+  const [pendingCount, setPendingCount] = useState(0);
+
+  useEffect(() => {
+    const loadCount = async () => {
+      const { db } = await import("../db/database");
+      const allUsers = await db.users.toArray();
+      const pending = allUsers.filter((u) => u.role === "pending");
+      setPendingCount(pending.length);
+    };
+    loadCount();
+
+    // Ricarica ogni 30 secondi
+    const interval = setInterval(loadCount, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  if (pendingCount === 0) return null;
+
+  return (
+    <Link
+      to="/pending-users"
+      className="relative p-2 hover:bg-orange-50 dark:hover:bg-orange-900/30 rounded-lg transition-colors group"
+      title={`${pendingCount} utenti in attesa`}
+    >
+      <Clock className="w-6 h-6 text-gray-600 dark:text-gray-300 group-hover:text-orange-600 dark:group-hover:text-orange-400" />
+      <span className="absolute -top-1 -right-1 w-5 h-5 bg-orange-600 text-white text-xs font-bold rounded-full flex items-center justify-center animate-pulse">
+        {pendingCount}
+      </span>
+    </Link>
   );
 }

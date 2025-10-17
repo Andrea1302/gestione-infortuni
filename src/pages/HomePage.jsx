@@ -1,30 +1,32 @@
 import { useState, useEffect, useMemo } from "react";
 import { motion } from "framer-motion";
-import { Plus, Users, AlertCircle, BarChart3, Search } from "lucide-react";
+import { Link } from "react-router-dom";
+import {
+  Plus,
+  Users,
+  AlertCircle,
+  BarChart3,
+  Search,
+  TrendingUp,
+} from "lucide-react";
 import { useStore } from "../store/useStore";
 import PlayerCard from "../components/PlayerCard";
 import AddPlayerModal from "../components/AddPlayerModal";
-import InjuryStatistics from "../components/InjuryStatistics";
+import { hasPermission, PERMISSIONS } from "../utils/permissions";
 
 export default function HomePage() {
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [showStatistics, setShowStatistics] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+
   const players = useStore((state) => state.players);
   const injuries = useStore((state) => state.injuries);
-  const dailyNotes = useStore((state) => state.dailyNotes);
+  const userProfile = useStore((state) => state.userProfile);
   const loadPlayers = useStore((state) => state.loadPlayers);
   const loadInjuries = useStore((state) => state.loadInjuries);
 
   useEffect(() => {
     loadPlayers();
     loadInjuries();
-    const loadAllNotes = async () => {
-      const { db } = await import("../db/database");
-      const allNotes = await db.dailyNotes.toArray();
-      useStore.setState({ dailyNotes: allNotes });
-    };
-    loadAllNotes();
   }, [loadPlayers, loadInjuries]);
 
   const getPlayerInjuries = (playerId) => {
@@ -45,8 +47,16 @@ export default function HomePage() {
     );
   }, [players, searchQuery]);
 
+  // Calcola giocatori disponibili
+  const availablePlayers =
+    players.length -
+    players.filter((p) =>
+      injuries.some((inj) => inj.playerId === p.id && inj.isActive)
+    ).length;
+
   return (
     <div>
+      {/* KPI Cards */}
       <div className="grid md:grid-cols-3 gap-6 mb-8">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -56,8 +66,8 @@ export default function HomePage() {
           className="bg-white dark:bg-gray-800 rounded-xl shadow-lg hover:shadow-xl p-6 border border-gray-100 dark:border-gray-700"
         >
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
-              <Users className="w-6 h-6 text-blue-600" />
+            <div className="w-12 h-12 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
+              <Users className="w-6 h-6 text-blue-600 dark:text-blue-400" />
             </div>
             <div>
               <p className="text-sm text-gray-600 dark:text-gray-400">
@@ -78,8 +88,8 @@ export default function HomePage() {
           className="bg-white dark:bg-gray-800 rounded-xl shadow-lg hover:shadow-xl p-6 border border-gray-100 dark:border-gray-700"
         >
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-red-100 rounded-lg flex items-center justify-center">
-              <AlertCircle className="w-6 h-6 text-red-600" />
+            <div className="w-12 h-12 bg-red-100 dark:bg-red-900/30 rounded-lg flex items-center justify-center">
+              <AlertCircle className="w-6 h-6 text-red-600 dark:text-red-400" />
             </div>
             <div>
               <p className="text-sm text-gray-600 dark:text-gray-400">
@@ -100,53 +110,53 @@ export default function HomePage() {
           className="bg-white dark:bg-gray-800 rounded-xl shadow-lg hover:shadow-xl p-6 border border-gray-100 dark:border-gray-700"
         >
           <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
-              <Users className="w-6 h-6 text-green-600" />
+            <div className="w-12 h-12 bg-green-100 dark:bg-green-900/30 rounded-lg flex items-center justify-center">
+              <Users className="w-6 h-6 text-green-600 dark:text-green-400" />
             </div>
             <div>
               <p className="text-sm text-gray-600 dark:text-gray-400">
                 Disponibili
               </p>
               <p className="text-2xl font-bold text-gray-800 dark:text-white">
-                {players.length -
-                  players.filter((p) =>
-                    injuries.some(
-                      (inj) => inj.playerId === p.id && inj.isActive
-                    )
-                  ).length}
+                {availablePlayers}
               </p>
             </div>
           </div>
         </motion.div>
       </div>
 
-      <div className="mb-6">
-        <motion.button
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
-          onClick={() => setShowStatistics(!showStatistics)}
-          className="flex items-center gap-2 px-5 py-2.5 bg-white dark:bg-gray-800 rounded-lg shadow-md hover:shadow-xl transition-all border-2 border-primary-300 dark:border-primary-600 text-gray-700 dark:text-gray-200 font-semibold hover:border-primary-500"
-        >
-          <BarChart3 className="w-5 h-5 text-primary-600" />
-          {showStatistics ? "Nascondi Statistiche" : "Mostra Statistiche"}
-        </motion.button>
-      </div>
-
-      {showStatistics && (
+      {/* Link Dashboard - Solo se ha permesso */}
+      {hasPermission(userProfile?.role, PERMISSIONS.VIEW_STATISTICS) && (
         <motion.div
-          initial={{ opacity: 0, height: 0 }}
-          animate={{ opacity: 1, height: "auto" }}
-          exit={{ opacity: 0, height: 0 }}
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.3 }}
           className="mb-8"
         >
-          <InjuryStatistics
-            players={players}
-            injuries={injuries}
-            dailyNotes={dailyNotes}
-          />
+          <Link to="/dashboard" className="block group">
+            <div className="bg-gradient-to-r from-primary-500 to-primary-600 dark:from-primary-600 dark:to-primary-700 rounded-xl shadow-lg hover:shadow-xl p-6 transition-all group-hover:scale-[1.02]">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="w-14 h-14 bg-white/20 rounded-xl flex items-center justify-center">
+                    <BarChart3 className="w-8 h-8 text-white" />
+                  </div>
+                  <div className="text-white">
+                    <h3 className="text-xl font-bold mb-1">
+                      Visualizza Dashboard Completa
+                    </h3>
+                    <p className="text-primary-100">
+                      Grafici, statistiche avanzate e analisi dettagliate
+                    </p>
+                  </div>
+                </div>
+                <TrendingUp className="w-8 h-8 text-white/80 group-hover:text-white transition-colors" />
+              </div>
+            </div>
+          </Link>
         </motion.div>
       )}
 
+      {/* Sezione Giocatori */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
         <h2 className="text-3xl font-bold text-gray-800 dark:text-white">
           Giocatori
@@ -182,6 +192,7 @@ export default function HomePage() {
         </div>
       )}
 
+      {/* Lista Giocatori */}
       {players.length === 0 ? (
         <motion.div
           initial={{ opacity: 0 }}

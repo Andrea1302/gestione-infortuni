@@ -15,6 +15,7 @@ import AddInjuryModal from "../components/AddInjuryModal";
 import InjuryDetailsModal from "../components/InjuryDetailsModal";
 import PlayerCalendar from "../components/PlayerCalendar";
 import { INJURY_CATEGORIES } from "../db/database";
+import { hasPermission, PERMISSIONS } from "../utils/permissions"; // AGGIUNTO
 
 export default function PlayerDetailPage() {
   const { playerId } = useParams();
@@ -25,6 +26,7 @@ export default function PlayerDetailPage() {
 
   const players = useStore((state) => state.players);
   const injuries = useStore((state) => state.injuries);
+  const userProfile = useStore((state) => state.userProfile); // AGGIUNTO
   const loadPlayers = useStore((state) => state.loadPlayers);
   const loadInjuries = useStore((state) => state.loadInjuries);
   const closeInjury = useStore((state) => state.closeInjury);
@@ -99,6 +101,20 @@ export default function PlayerDetailPage() {
   const activeInjuries = playerInjuries.filter((inj) => inj.isActive);
   const closedInjuries = playerInjuries.filter((inj) => !inj.isActive);
 
+  // Controlli permessi
+  const canCreateInjury = hasPermission(
+    userProfile?.role,
+    PERMISSIONS.CREATE_INJURY
+  );
+  const canDeleteInjury = hasPermission(
+    userProfile?.role,
+    PERMISSIONS.DELETE_INJURY
+  );
+  const canCloseInjury = hasPermission(
+    userProfile?.role,
+    PERMISSIONS.CLOSE_INJURY
+  );
+
   return (
     <div>
       <div className="mb-8">
@@ -125,18 +141,22 @@ export default function PlayerDetailPage() {
             </div>
           </div>
 
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={() => setIsModalOpen(true)}
-            className="flex items-center gap-2 px-6 py-3 bg-red-600 text-white rounded-xl hover:bg-red-700 transition-colors shadow-lg font-semibold"
-          >
-            <Plus className="w-5 h-5" />
-            Nuovo Infortunio
-          </motion.button>
+          {/* Pulsante Nuovo Infortunio - Solo se ha permesso */}
+          {canCreateInjury && (
+            <motion.button
+              whileHover={{ scale: 1.05 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={() => setIsModalOpen(true)}
+              className="flex items-center gap-2 px-6 py-3 bg-red-600 text-white rounded-xl hover:bg-red-700 transition-colors shadow-lg font-semibold"
+            >
+              <Plus className="w-5 h-5" />
+              Nuovo Infortunio
+            </motion.button>
+          )}
         </div>
       </div>
 
+      {/* Infortuni Attivi */}
       <div className="mb-8">
         <h2 className="text-2xl font-bold text-gray-800 dark:text-white mb-4 flex items-center gap-2">
           <AlertCircle className="w-6 h-6 text-red-600 dark:text-red-500" />
@@ -205,20 +225,32 @@ export default function PlayerDetailPage() {
                     >
                       <Calendar className="w-5 h-5" />
                     </Link>
-                    <button
-                      onClick={() => handleCloseInjury(injury.id, injury.type)}
-                      className="p-2 text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/30 rounded-lg transition-colors"
-                      title="Chiudi infortunio"
-                    >
-                      <CheckCircle className="w-5 h-5" />
-                    </button>
-                    <button
-                      onClick={() => handleDeleteInjury(injury.id, injury.type)}
-                      className="p-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors"
-                      title="Elimina"
-                    >
-                      <XCircle className="w-5 h-5" />
-                    </button>
+
+                    {/* Pulsante Chiudi - Solo se ha permesso */}
+                    {canCloseInjury && (
+                      <button
+                        onClick={() =>
+                          handleCloseInjury(injury.id, injury.type)
+                        }
+                        className="p-2 text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-900/30 rounded-lg transition-colors"
+                        title="Chiudi infortunio"
+                      >
+                        <CheckCircle className="w-5 h-5" />
+                      </button>
+                    )}
+
+                    {/* Pulsante Elimina - Solo se ha permesso */}
+                    {canDeleteInjury && (
+                      <button
+                        onClick={() =>
+                          handleDeleteInjury(injury.id, injury.type)
+                        }
+                        className="p-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors"
+                        title="Elimina"
+                      >
+                        <XCircle className="w-5 h-5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               </motion.div>
@@ -227,6 +259,7 @@ export default function PlayerDetailPage() {
         )}
       </div>
 
+      {/* Storico Infortuni */}
       {closedInjuries.length > 0 && (
         <div>
           <h2 className="text-2xl font-bold text-gray-800 dark:text-white mb-4 flex items-center gap-2">
@@ -282,13 +315,19 @@ export default function PlayerDetailPage() {
                     >
                       <Calendar className="w-5 h-5" />
                     </Link>
-                    <button
-                      onClick={() => handleDeleteInjury(injury.id, injury.type)}
-                      className="p-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors"
-                      title="Elimina"
-                    >
-                      <XCircle className="w-5 h-5" />
-                    </button>
+
+                    {/* Pulsante Elimina - Solo se ha permesso */}
+                    {canDeleteInjury && (
+                      <button
+                        onClick={() =>
+                          handleDeleteInjury(injury.id, injury.type)
+                        }
+                        className="p-2 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors"
+                        title="Elimina"
+                      >
+                        <XCircle className="w-5 h-5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               </motion.div>
@@ -297,6 +336,7 @@ export default function PlayerDetailPage() {
         </div>
       )}
 
+      {/* Calendario */}
       {playerInjuries.length > 0 && (
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -311,6 +351,7 @@ export default function PlayerDetailPage() {
         </motion.div>
       )}
 
+      {/* Modals */}
       <AddInjuryModal
         isOpen={isModalOpen}
         onClose={handleModalClose}

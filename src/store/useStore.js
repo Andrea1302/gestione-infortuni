@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { db } from "../db/database";
+import { authService } from "../services/authService"; // ← MANCAVA QUESTO!
 
 export const useStore = create((set, get) => ({
   // State
@@ -13,6 +14,9 @@ export const useStore = create((set, get) => ({
   toasts: [],
   confirmDialog: null,
   darkMode: localStorage.getItem("darkMode") === "true" || false,
+  currentUser: null,
+  userProfile: null,
+  isAuthenticated: false,
 
   // Player actions
   loadPlayers: async () => {
@@ -216,5 +220,41 @@ export const useStore = create((set, get) => ({
   initializeStore: async () => {
     await get().loadPlayers();
     await get().loadInjuries();
+  },
+
+  // Auth actions
+  setCurrentUser: (user) => {
+    set({ currentUser: user, isAuthenticated: !!user });
+  },
+
+  setUserProfile: (profile) => {
+    set({ userProfile: profile });
+  },
+
+  loadUserProfile: async (uid) => {
+    try {
+      console.log("🔄 Store: Carico profilo per uid:", uid);
+      const profile = await authService.getUserProfile(uid);
+
+      if (profile) {
+        console.log("✅ Store: Profilo caricato:", profile.displayName);
+        set({ userProfile: profile });
+      } else {
+        console.log("⚠️ Store: Nessun profilo trovato");
+        set({ userProfile: null });
+      }
+    } catch (error) {
+      console.error("❌ Store: Errore caricamento profilo:", error);
+      set({ userProfile: null });
+    }
+  },
+
+  logoutUser: async () => {
+    try {
+      await authService.logout();
+      set({ currentUser: null, userProfile: null, isAuthenticated: false });
+    } catch (error) {
+      console.error("Errore logout:", error);
+    }
   },
 }));
