@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { Clock, Mail, LogOut } from "lucide-react";
 import { useStore } from "../store/useStore";
+import { ROLE_ICONS, ROLE_LABELS } from "../utils/permissions";
 
 export default function PendingPage() {
   const userProfile = useStore((state) => state.userProfile);
@@ -67,6 +68,13 @@ export default function PendingPage() {
                 {new Date(
                   userProfile?.createdAt || Date.now()
                 ).toLocaleDateString("it-IT")}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span>Ruolo richiesto:</span>
+              <span className="font-medium text-primary-600 dark:text-primary-400">
+                {ROLE_ICONS[userProfile?.requestedRole]}{" "}
+                {ROLE_LABELS[userProfile?.requestedRole]}
               </span>
             </div>
           </div>

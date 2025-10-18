@@ -51,10 +51,12 @@ export default function PendingUsersPage() {
     }
   };
 
-  const handleApprove = (userId, userName) => {
+  const handleApprove = (userId, userName, userRequestedRole) => {
+    let selectedRole = userRequestedRole || "giocatore";
+
     setConfirmDialog({
       title: "Approva Utente",
-      message: `Seleziona un ruolo per ${userName}:`,
+      message: `${userName} ha richiesto il ruolo: ${ROLE_LABELS[userRequestedRole]}. Conferma o cambia:`,
       type: "info",
       confirmText: "Approva",
       customContent: (
@@ -62,7 +64,10 @@ export default function PendingUsersPage() {
           <select
             id="role-select"
             className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-            defaultValue="giocatore"
+            defaultValue={userRequestedRole}
+            onChange={(e) => {
+              selectedRole = e.target.value;
+            }}
           >
             {Object.values(ROLES)
               .filter((r) => r !== "pending" && r !== "admin")
@@ -75,7 +80,6 @@ export default function PendingUsersPage() {
         </div>
       ),
       onConfirm: async () => {
-        const selectedRole = document.getElementById("role-select").value;
         try {
           await db.users.update(userId, {
             role: selectedRole,
@@ -87,6 +91,9 @@ export default function PendingUsersPage() {
             "success"
           );
           loadPendingUsers();
+
+          // ✅ NUOVO: Emetti evento per aggiornare badge
+          window.dispatchEvent(new CustomEvent("pendingUsersUpdated"));
         } catch (error) {
           console.error("Errore approvazione:", error);
           addToast("Errore durante l'approvazione", "error");
@@ -106,6 +113,9 @@ export default function PendingUsersPage() {
           await db.users.delete(userId);
           addToast(`Registrazione di ${userName} rifiutata`, "info");
           loadPendingUsers();
+
+          // ✅ NUOVO: Emetti evento per aggiornare badge
+          window.dispatchEvent(new CustomEvent("pendingUsersUpdated"));
         } catch (error) {
           console.error("Errore eliminazione:", error);
           addToast("Errore durante il rifiuto", "error");
@@ -190,7 +200,13 @@ export default function PendingUsersPage() {
 
                 <div className="flex gap-2">
                   <button
-                    onClick={() => handleApprove(user.id, user.displayName)}
+                    onClick={() =>
+                      handleApprove(
+                        user.id,
+                        user.displayName,
+                        user.requestedRole
+                      )
+                    }
                     className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
                     title="Approva"
                   >

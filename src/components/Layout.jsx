@@ -267,18 +267,31 @@ export default function Layout({ children }) {
 function PendingUsersBadge() {
   const [pendingCount, setPendingCount] = useState(0);
 
+  const loadCount = async () => {
+    const { db } = await import("../db/database");
+    const allUsers = await db.users.toArray();
+    const pending = allUsers.filter((u) => u.role === "pending");
+    setPendingCount(pending.length);
+  };
+
   useEffect(() => {
-    const loadCount = async () => {
-      const { db } = await import("../db/database");
-      const allUsers = await db.users.toArray();
-      const pending = allUsers.filter((u) => u.role === "pending");
-      setPendingCount(pending.length);
-    };
     loadCount();
 
     // Ricarica ogni 30 secondi
     const interval = setInterval(loadCount, 30000);
-    return () => clearInterval(interval);
+
+    // ✅ NUOVO: Ascolta evento personalizzato
+    const handlePendingUpdate = () => {
+      console.log("🔄 Aggiorno badge pending...");
+      loadCount();
+    };
+
+    window.addEventListener("pendingUsersUpdated", handlePendingUpdate);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("pendingUsersUpdated", handlePendingUpdate);
+    };
   }, []);
 
   if (pendingCount === 0) return null;

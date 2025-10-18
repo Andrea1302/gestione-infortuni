@@ -35,7 +35,12 @@ function App() {
       if (user) {
         console.log("✅ Utente autenticato:", user.email);
         setCurrentUser(user);
+
+        // IMPORTANTE: Aspetta che il profilo sia caricato prima di mostrare UI
         await loadUserProfile(user.uid);
+
+        // Piccolo delay per assicurarsi che lo stato sia aggiornato
+        await new Promise((resolve) => setTimeout(resolve, 100));
       } else {
         console.log("❌ Nessun utente autenticato");
         setCurrentUser(null);

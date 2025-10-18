@@ -21,50 +21,24 @@ export const INJURY_CATEGORIES = [
 ];
 
 // ==========================================
-// FUNZIONE PER HARD RESET
+// CREAZIONE DATABASE (SENZA HARD RESET!)
 // ==========================================
-async function hardResetDB() {
-  // Chiudi vecchie connessioni Dexie
-  if (window.dexieDbs && window.dexieDbs[DB_NAME]) {
-    try {
-      window.dexieDbs[DB_NAME].close();
-      delete window.dexieDbs[DB_NAME];
-    } catch (e) {
-      console.warn("Errore chiusura DB esistente:", e);
-    }
-  }
+export const db = new Dexie(DB_NAME);
 
-  // Cancella completamente il database IndexedDB
-  await Dexie.delete(DB_NAME);
-  console.log("Vecchio database cancellato!");
+// Definisci schema versione 6
+db.version(TARGET_VERSION).stores({
+  players: "++id, name, position, number",
+  injuries: "++id, playerId, type, category, startDate, endDate, isActive",
+  dailyNotes:
+    "++id, injuryId, date, status, missedTraining, missedMatch, [injuryId+date]",
+  documents: "++id, injuryId, name, type, uploadDate",
+  users: "++id, uid, email, displayName, role",
+});
 
-  // Crea nuova istanza Dexie
-  const db = new Dexie(DB_NAME, { autoOpen: false });
-
-  db.version(TARGET_VERSION).stores({
-    players: "++id, name, position, number",
-    injuries: "++id, playerId, type, category, startDate, endDate, isActive",
-    dailyNotes:
-      "++id, injuryId, date, status, missedTraining, missedMatch, [injuryId+date]",
-    documents: "++id, injuryId, name, type, uploadDate",
-    users: "++id, uid, email, displayName, role",
-  });
-
-  // Salva l’istanza globale
-  if (!window.dexieDbs) window.dexieDbs = {};
-  window.dexieDbs[DB_NAME] = db;
-
-  // Apri il database
-  await db.open();
-  console.log("Nuovo database creato, versione:", TARGET_VERSION);
-
-  return db;
-}
-
-// ==========================================
-// CREAZIONE E ESPOSIZIONE DB
-// ==========================================
-export const db = await hardResetDB();
+// Log versione all'apertura
+db.on("ready", () => {
+  console.log("📦 Database pronto - Versione:", db.verno);
+});
 
 // ==========================================
 // CLASSI MODELLO
@@ -114,7 +88,7 @@ export class Document {
 }
 
 // ==========================================
-// FUNZIONI EXPORT / IMPORT / RESET
+// FUNZIONI EXPORT/IMPORT/RESET
 // ==========================================
 export async function exportData() {
   try {
@@ -153,27 +127,21 @@ export async function importData(data) {
         await db.users.clear();
 
         // Importa nuovi dati
-        await Promise.all([
-          data.data.players?.length
-            ? db.players.bulkAdd(data.data.players)
-            : null,
-          data.data.injuries?.length
-            ? db.injuries.bulkAdd(data.data.injuries)
-            : null,
-          data.data.dailyNotes?.length
-            ? db.dailyNotes.bulkAdd(data.data.dailyNotes)
-            : null,
-          data.data.documents?.length
-            ? db.documents.bulkAdd(data.data.documents)
-            : null,
-          data.data.users?.length ? db.users.bulkAdd(data.data.users) : null,
-        ]);
+        if (data.data.players?.length)
+          await db.players.bulkAdd(data.data.players);
+        if (data.data.injuries?.length)
+          await db.injuries.bulkAdd(data.data.injuries);
+        if (data.data.dailyNotes?.length)
+          await db.dailyNotes.bulkAdd(data.data.dailyNotes);
+        if (data.data.documents?.length)
+          await db.documents.bulkAdd(data.data.documents);
+        if (data.data.users?.length) await db.users.bulkAdd(data.data.users);
       }
     );
-    console.log("Import completato con successo");
+    console.log("✅ Import completato");
     return { success: true };
   } catch (error) {
-    console.error("Import fallito:", error);
+    console.error("❌ Import fallito:", error);
     return { success: false, error: error.message };
   }
 }
@@ -195,10 +163,10 @@ export async function resetDatabase() {
         await db.users.clear();
       }
     );
-    console.log("Database resettato correttamente");
+    console.log("✅ Database resettato");
     return { success: true };
   } catch (error) {
-    console.error("Reset fallito:", error);
+    console.error("❌ Reset fallito:", error);
     return { success: false, error: error.message };
   }
 }
