@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import { Clock, CheckCircle, XCircle, Shield } from "lucide-react";
 import { useStore } from "../store/useStore";
 import { db } from "../db/database";
+import { teamService } from "../services/teamService";
 import {
   ROLES,
   ROLE_LABELS,
@@ -14,12 +15,13 @@ import {
 export default function PendingUsersPage() {
   const [pendingUsers, setPendingUsers] = useState([]);
   const [loading, setLoading] = useState(true);
-  const userProfile = useStore((state) => state.userProfile);
+  const currentTeamId = useStore((state) => state.currentTeamId);
+  const currentTeamRole = useStore((state) => state.currentTeamRole);
   const addToast = useStore((state) => state.addToast);
   const setConfirmDialog = useStore((state) => state.setConfirmDialog);
 
   // Verifica permesso
-  if (!hasPermission(userProfile?.role, PERMISSIONS.MANAGE_USERS)) {
+  if (!hasPermission(currentTeamRole, PERMISSIONS.MANAGE_USERS)) {
     return (
       <div className="text-center py-12">
         <Shield className="w-16 h-16 text-gray-400 mx-auto mb-4" />
@@ -35,14 +37,33 @@ export default function PendingUsersPage() {
 
   useEffect(() => {
     loadPendingUsers();
-  }, []);
+  }, [currentTeamId]);
 
   const loadPendingUsers = async () => {
+    if (!currentTeamId) return;
+
     setLoading(true);
     try {
-      const allUsers = await db.users.toArray();
-      const pending = allUsers.filter((u) => u.role === "pending");
-      setPendingUsers(pending);
+      // Carica membri pending della squadra corrente
+      const allMembers = await db.teamMembers
+        .where("teamId")
+        .equals(currentTeamId)
+        .toArray();
+
+      const pending = allMembers.filter((m) => m.status === "pending");
+
+      // Carica info utente per ogni membro
+      const pendingWithUsers = await Promise.all(
+        pending.map(async (member) => {
+          const user = await db.users
+            .where("uid")
+            .equals(member.userId)
+            .first();
+          return { ...member, user };
+        })
+      );
+
+      setPendingUsers(pendingWithUsers);
     } catch (error) {
       console.error("Errore caricamento utenti pending:", error);
       addToast("Errore caricamento utenti", "error");
@@ -51,20 +72,19 @@ export default function PendingUsersPage() {
     }
   };
 
-  const handleApprove = (userId, userName, userRequestedRole) => {
-    let selectedRole = userRequestedRole || "giocatore";
+  const handleApprove = (memberId, userName, requestedRole) => {
+    let selectedRole = requestedRole || "giocatore";
 
     setConfirmDialog({
-      title: "Approva Utente",
-      message: `${userName} ha richiesto il ruolo: ${ROLE_LABELS[userRequestedRole]}. Conferma o cambia:`,
+      title: "Approva Membro",
+      message: `${userName} ha richiesto il ruolo: ${ROLE_LABELS[requestedRole]}. Conferma o cambia:`,
       type: "info",
       confirmText: "Approva",
       customContent: (
         <div className="mt-4">
           <select
-            id="role-select"
             className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white"
-            defaultValue={userRequestedRole}
+            defaultValue={requestedRole}
             onChange={(e) => {
               selectedRole = e.target.value;
             }}
@@ -81,18 +101,12 @@ export default function PendingUsersPage() {
       ),
       onConfirm: async () => {
         try {
-          await db.users.update(userId, {
-            role: selectedRole,
-            status: "active",
-            approvedAt: new Date().toISOString(),
-          });
+          await teamService.approveMember(memberId, selectedRole);
           addToast(
             `${userName} approvato come ${ROLE_LABELS[selectedRole]}!`,
             "success"
           );
           loadPendingUsers();
-
-          // ✅ NUOVO: Emetti evento per aggiornare badge
           window.dispatchEvent(new CustomEvent("pendingUsersUpdated"));
         } catch (error) {
           console.error("Errore approvazione:", error);
@@ -102,19 +116,17 @@ export default function PendingUsersPage() {
     });
   };
 
-  const handleReject = (userId, userName) => {
+  const handleReject = (memberId, userName) => {
     setConfirmDialog({
-      title: "Rifiuta Utente",
-      message: `Sei sicuro di voler rifiutare la registrazione di ${userName}? L'account verrà eliminato.`,
+      title: "Rifiuta Membro",
+      message: `Sei sicuro di voler rifiutare ${userName}? L'utente verrà rimosso dalla squadra.`,
       type: "delete",
       confirmText: "Rifiuta",
       onConfirm: async () => {
         try {
-          await db.users.delete(userId);
-          addToast(`Registrazione di ${userName} rifiutata`, "info");
+          await teamService.removeMember(memberId);
+          addToast(`${userName} rimosso dalla squadra`, "info");
           loadPendingUsers();
-
-          // ✅ NUOVO: Emetti evento per aggiornare badge
           window.dispatchEvent(new CustomEvent("pendingUsersUpdated"));
         } catch (error) {
           console.error("Errore eliminazione:", error);
@@ -137,10 +149,10 @@ export default function PendingUsersPage() {
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-gray-800 dark:text-white flex items-center gap-3">
           <Clock className="w-8 h-8 text-orange-600 dark:text-orange-400" />
-          Utenti In Attesa
+          Membri In Attesa
         </h1>
         <p className="text-gray-600 dark:text-gray-400 mt-2">
-          Approva o rifiuta le nuove registrazioni
+          Approva o rifiuta le nuove richieste di accesso alla squadra
         </p>
       </div>
 
@@ -152,17 +164,17 @@ export default function PendingUsersPage() {
         >
           <CheckCircle className="w-16 h-16 text-green-500 mx-auto mb-4" />
           <h3 className="text-xl font-semibold text-gray-600 dark:text-gray-300 mb-2">
-            Nessun utente in attesa
+            Nessun membro in attesa
           </h3>
           <p className="text-gray-500 dark:text-gray-400">
-            Tutti gli utenti sono stati approvati
+            Tutti i membri sono stati approvati
           </p>
         </motion.div>
       ) : (
         <div className="grid gap-6">
-          {pendingUsers.map((user, index) => (
+          {pendingUsers.map((member, index) => (
             <motion.div
-              key={user.id}
+              key={member.id}
               initial={{ opacity: 0, x: -20 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ delay: index * 0.1 }}
@@ -171,25 +183,31 @@ export default function PendingUsersPage() {
               <div className="flex items-start justify-between">
                 <div className="flex items-start gap-4 flex-1">
                   <div className="w-16 h-16 bg-orange-100 dark:bg-orange-900/30 rounded-full flex items-center justify-center text-orange-600 dark:text-orange-400 font-bold text-2xl">
-                    {user.displayName?.charAt(0).toUpperCase()}
+                    {member.user?.displayName?.charAt(0).toUpperCase()}
                   </div>
                   <div className="flex-1">
                     <h3 className="text-xl font-bold text-gray-800 dark:text-white mb-1">
-                      {user.displayName}
+                      {member.user?.displayName}
                     </h3>
-                    <p className="text-gray-600 dark:text-gray-400 mb-3">
-                      {user.email}
+                    <p className="text-gray-600 dark:text-gray-400 mb-2">
+                      {member.user?.email}
                     </p>
+                    <div className="mb-3">
+                      <span className="inline-flex items-center gap-1 px-3 py-1 bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 rounded-full text-sm font-medium">
+                        {ROLE_ICONS[member.requestedRole]} Richiesto:{" "}
+                        {ROLE_LABELS[member.requestedRole]}
+                      </span>
+                    </div>
                     <div className="flex items-center gap-4 text-sm text-gray-500 dark:text-gray-400">
                       <span>
-                        Registrato:{" "}
-                        {new Date(user.createdAt).toLocaleDateString("it-IT")}
+                        Richiesta:{" "}
+                        {new Date(member.joinedAt).toLocaleDateString("it-IT")}
                       </span>
                       <span className="flex items-center gap-1">
                         <Clock className="w-4 h-4" />
                         In attesa da{" "}
                         {Math.ceil(
-                          (Date.now() - new Date(user.createdAt)) /
+                          (Date.now() - new Date(member.joinedAt)) /
                             (1000 * 60 * 60 * 24)
                         )}{" "}
                         giorni
@@ -202,9 +220,9 @@ export default function PendingUsersPage() {
                   <button
                     onClick={() =>
                       handleApprove(
-                        user.id,
-                        user.displayName,
-                        user.requestedRole
+                        member.id,
+                        member.user?.displayName,
+                        member.requestedRole
                       )
                     }
                     className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
@@ -214,7 +232,9 @@ export default function PendingUsersPage() {
                     Approva
                   </button>
                   <button
-                    onClick={() => handleReject(user.id, user.displayName)}
+                    onClick={() =>
+                      handleReject(member.id, member.user?.displayName)
+                    }
                     className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
                     title="Rifiuta"
                   >

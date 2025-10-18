@@ -12,6 +12,7 @@ import {
   Users,
   BarChart3,
   Clock,
+  RefreshCw,
 } from "lucide-react";
 import { exportData, importData, resetDatabase } from "../db/database";
 import { useStore } from "../store/useStore";
@@ -34,6 +35,9 @@ export default function Layout({ children }) {
   const toggleDarkMode = useStore((state) => state.toggleDarkMode);
   const logoutUser = useStore((state) => state.logoutUser);
   const userProfile = useStore((state) => state.userProfile);
+  const currentTeamName = useStore((state) => state.currentTeamName);
+  const currentTeamRole = useStore((state) => state.currentTeamRole);
+  const clearCurrentTeam = useStore((state) => state.clearCurrentTeam);
 
   const handleExport = async () => {
     try {
@@ -113,6 +117,13 @@ export default function Layout({ children }) {
     });
   };
 
+  const handleChangeTeam = () => {
+    if (window.confirm("Vuoi cambiare squadra?")) {
+      clearCurrentTeam();
+      navigate("/team-selection");
+    }
+  };
+
   return (
     <div className="min-h-screen flex flex-col bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-900 dark:to-gray-800 transition-colors duration-300">
       {/* Header */}
@@ -125,9 +136,16 @@ export default function Layout({ children }) {
               className="flex items-center gap-3 hover:opacity-80 transition-opacity"
             >
               <Activity className="w-8 h-8 text-primary-600 dark:text-primary-400" />
-              <h1 className="text-2xl font-bold text-gray-800 dark:text-white">
-                Player Injury Tracker
-              </h1>
+              <div>
+                <h1 className="text-2xl font-bold text-gray-800 dark:text-white">
+                  Player Injury Tracker
+                </h1>
+                {currentTeamName && (
+                  <p className="text-xs text-gray-600 dark:text-gray-400">
+                    {currentTeamName}
+                  </p>
+                )}
+              </div>
             </Link>
 
             {/* Right side: User info + Actions */}
@@ -142,8 +160,8 @@ export default function Layout({ children }) {
                         {userProfile.displayName}
                       </span>
                       <span className="text-xs text-gray-500 dark:text-gray-400">
-                        {ROLE_ICONS[userProfile.role]}{" "}
-                        {ROLE_LABELS[userProfile.role]}
+                        {ROLE_ICONS[currentTeamRole]}{" "}
+                        {ROLE_LABELS[currentTeamRole]}
                       </span>
                     </div>
                     <button
@@ -174,9 +192,18 @@ export default function Layout({ children }) {
                   <Home className="w-6 h-6 text-gray-600 dark:text-gray-300" />
                 </Link>
 
+                {/* Cambio Squadra */}
+                <button
+                  onClick={handleChangeTeam}
+                  className="p-2 hover:bg-purple-50 dark:hover:bg-purple-900/30 rounded-lg transition-colors group"
+                  title="Cambia Squadra"
+                >
+                  <RefreshCw className="w-5 h-5 text-gray-500 dark:text-gray-400 group-hover:text-purple-600" />
+                </button>
+
                 {/* Dashboard - Solo se ha permesso VIEW_STATISTICS */}
                 {hasPermission(
-                  userProfile?.role,
+                  currentTeamRole,
                   PERMISSIONS.VIEW_STATISTICS
                 ) && (
                   <Link
@@ -189,7 +216,7 @@ export default function Layout({ children }) {
                 )}
 
                 {/* Gestione Utenti + Badge Pending - Solo Admin */}
-                {userProfile?.role === "admin" && (
+                {currentTeamRole === "admin" && (
                   <>
                     <Link
                       to="/users"
@@ -266,11 +293,17 @@ export default function Layout({ children }) {
 // ==========================================
 function PendingUsersBadge() {
   const [pendingCount, setPendingCount] = useState(0);
+  const currentTeamId = useStore((state) => state.currentTeamId);
 
   const loadCount = async () => {
+    if (!currentTeamId) return;
+
     const { db } = await import("../db/database");
-    const allUsers = await db.users.toArray();
-    const pending = allUsers.filter((u) => u.role === "pending");
+    const allMembers = await db.teamMembers
+      .where("teamId")
+      .equals(currentTeamId)
+      .toArray();
+    const pending = allMembers.filter((m) => m.status === "pending");
     setPendingCount(pending.length);
   };
 
@@ -280,7 +313,7 @@ function PendingUsersBadge() {
     // Ricarica ogni 30 secondi
     const interval = setInterval(loadCount, 30000);
 
-    // ✅ NUOVO: Ascolta evento personalizzato
+    // Ascolta evento personalizzato
     const handlePendingUpdate = () => {
       console.log("🔄 Aggiorno badge pending...");
       loadCount();
@@ -292,7 +325,7 @@ function PendingUsersBadge() {
       clearInterval(interval);
       window.removeEventListener("pendingUsersUpdated", handlePendingUpdate);
     };
-  }, []);
+  }, [currentTeamId]);
 
   if (pendingCount === 0) return null;
 

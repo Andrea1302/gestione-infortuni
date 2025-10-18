@@ -5,6 +5,8 @@ import { ROLE_ICONS, ROLE_LABELS } from "../utils/permissions";
 
 export default function PendingPage() {
   const userProfile = useStore((state) => state.userProfile);
+  const currentTeamName = useStore((state) => state.currentTeamName);
+  const currentTeamRole = useStore((state) => state.currentTeamRole);
   const logoutUser = useStore((state) => state.logoutUser);
 
   return (
@@ -34,8 +36,11 @@ export default function PendingPage() {
             ! 👋
           </p>
           <p className="text-gray-600 dark:text-gray-400 mb-4">
-            Il tuo account è stato creato con successo ma deve essere approvato
-            da un amministratore prima di poter accedere alla piattaforma.
+            La tua richiesta di accesso alla squadra{" "}
+            <span className="font-semibold text-primary-600 dark:text-primary-400">
+              {currentTeamName}
+            </span>{" "}
+            è in attesa di approvazione da parte dell'amministratore.
           </p>
           <div className="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4 mb-4">
             <Mail className="w-6 h-6 text-blue-600 dark:text-blue-400 mx-auto mb-2" />
@@ -48,13 +53,25 @@ export default function PendingPage() {
 
         {/* Info */}
         <div className="bg-gray-50 dark:bg-gray-700 rounded-lg p-4 mb-6 text-left">
-          <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">
-            Informazioni Account
+          <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">
+            Informazioni
           </h3>
           <div className="space-y-2 text-sm text-gray-600 dark:text-gray-400">
             <div className="flex justify-between">
               <span>Email:</span>
               <span className="font-medium">{userProfile?.email}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Squadra:</span>
+              <span className="font-medium text-primary-600 dark:text-primary-400">
+                {currentTeamName}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span>Ruolo richiesto:</span>
+              <span className="font-medium">
+                {ROLE_ICONS[currentTeamRole]} {ROLE_LABELS[currentTeamRole]}
+              </span>
             </div>
             <div className="flex justify-between">
               <span>Stato:</span>
@@ -68,13 +85,6 @@ export default function PendingPage() {
                 {new Date(
                   userProfile?.createdAt || Date.now()
                 ).toLocaleDateString("it-IT")}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span>Ruolo richiesto:</span>
-              <span className="font-medium text-primary-600 dark:text-primary-400">
-                {ROLE_ICONS[userProfile?.requestedRole]}{" "}
-                {ROLE_LABELS[userProfile?.requestedRole]}
               </span>
             </div>
           </div>
@@ -91,7 +101,7 @@ export default function PendingPage() {
 
         {/* Footer */}
         <p className="text-xs text-gray-500 dark:text-gray-400 mt-6">
-          Hai bisogno di aiuto? Contatta un amministratore
+          Hai bisogno di aiuto? Contatta l'amministratore della squadra
         </p>
       </motion.div>
     </div>

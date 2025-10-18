@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { db } from "../db/database";
-import { authService } from "../services/authService"; // ← MANCAVA QUESTO!
+import { authService } from "../services/authService";
 
 export const useStore = create((set, get) => ({
   // State
@@ -17,15 +17,25 @@ export const useStore = create((set, get) => ({
   currentUser: null,
   userProfile: null,
   isAuthenticated: false,
+  currentTeamId: null,
+  currentTeamcurrentTeamName: null,
+  currentTeamRole: null,
 
   // Player actions
   loadPlayers: async () => {
+    const teamId = get().currentTeamId;
+    if (!teamId) return;
+
     set({ isLoading: true });
-    const players = await db.players.toArray();
+    const players = await db.players.where("teamId").equals(teamId).toArray();
     set({ players, isLoading: false });
   },
 
   addPlayer: async (player) => {
+    const teamId = get().currentTeamId;
+    if (!teamId) throw new Error("Nessuna squadra selezionata");
+
+    player.teamId = teamId;
     const id = await db.players.add(player);
     await get().loadPlayers();
     return id;
@@ -55,17 +65,28 @@ export const useStore = create((set, get) => ({
 
   // Injury actions
   loadInjuries: async (playerId = null) => {
+    const teamId = get().currentTeamId;
+    if (!teamId) return;
+
     set({ isLoading: true });
     let injuries;
     if (playerId) {
-      injuries = await db.injuries.where("playerId").equals(playerId).toArray();
+      injuries = await db.injuries
+        .where("playerId")
+        .equals(playerId)
+        .and((inj) => inj.teamId === teamId)
+        .toArray();
     } else {
-      injuries = await db.injuries.toArray();
+      injuries = await db.injuries.where("teamId").equals(teamId).toArray();
     }
     set({ injuries, isLoading: false });
   },
 
   addInjury: async (injury) => {
+    const teamId = get().currentTeamId;
+    if (!teamId) throw new Error("Nessuna squadra selezionata");
+
+    injury.teamId = teamId;
     const id = await db.injuries.add(injury);
     await get().loadInjuries();
     return id;
@@ -92,15 +113,23 @@ export const useStore = create((set, get) => ({
 
   // Daily notes actions
   loadDailyNotes: async (injuryId) => {
+    const teamId = get().currentTeamId;
+    if (!teamId) return;
+
     set({ isLoading: true });
     const notes = await db.dailyNotes
       .where("injuryId")
       .equals(injuryId)
+      .and((note) => note.teamId === teamId)
       .toArray();
     set({ dailyNotes: notes, isLoading: false });
   },
 
   addDailyNote: async (note) => {
+    const teamId = get().currentTeamId;
+    if (!teamId) throw new Error("Nessuna squadra selezionata");
+
+    note.teamId = teamId;
     const id = await db.dailyNotes.add(note);
     await get().loadDailyNotes(note.injuryId);
     return id;
@@ -121,9 +150,13 @@ export const useStore = create((set, get) => ({
     notes,
     matchDetails = ""
   ) => {
+    const teamId = get().currentTeamId;
+    if (!teamId) throw new Error("Nessuna squadra selezionata");
+
     const existing = await db.dailyNotes
       .where("[injuryId+date]")
       .equals([injuryId, date])
+      .and((note) => note.teamId === teamId)
       .first();
 
     const missedTraining = ["riposo", "terapia"].includes(status);
@@ -139,6 +172,7 @@ export const useStore = create((set, get) => ({
       });
     } else {
       await db.dailyNotes.add({
+        teamId,
         injuryId,
         date,
         status,
@@ -160,15 +194,23 @@ export const useStore = create((set, get) => ({
 
   // Document actions
   loadDocuments: async (injuryId) => {
+    const teamId = get().currentTeamId;
+    if (!teamId) return;
+
     set({ isLoading: true });
     const documents = await db.documents
       .where("injuryId")
       .equals(injuryId)
+      .and((doc) => doc.teamId === teamId)
       .toArray();
     set({ documents, isLoading: false });
   },
 
   addDocument: async (document) => {
+    const teamId = get().currentTeamId;
+    if (!teamId) throw new Error("Nessuna squadra selezionata");
+
+    document.teamId = teamId;
     const id = await db.documents.add(document);
     await get().loadDocuments(document.injuryId);
     return id;
@@ -252,9 +294,52 @@ export const useStore = create((set, get) => ({
   logoutUser: async () => {
     try {
       await authService.logout();
+      get().clearCurrentTeam();
       set({ currentUser: null, userProfile: null, isAuthenticated: false });
     } catch (error) {
       console.error("Errore logout:", error);
     }
+  },
+
+  // Team actions
+  setCurrentTeam: (teamId, teamName, role) => {
+    localStorage.setItem("currentTeamId", teamId.toString());
+    localStorage.setItem("currentTeamName", teamName);
+    localStorage.setItem("currentTeamRole", role);
+    set({
+      currentTeamId: teamId,
+      currentTeamName: teamName,
+      currentTeamRole: role,
+    });
+    console.log("✅ Squadra selezionata:", teamName, "- Ruolo:", role);
+  },
+
+  clearCurrentTeam: () => {
+    localStorage.removeItem("currentTeamId");
+    localStorage.removeItem("currentTeamName");
+    localStorage.removeItem("currentTeamRole");
+    set({
+      currentTeamId: null,
+      currentTeamName: null,
+      currentTeamRole: null,
+    });
+    console.log("🔄 Squadra deselezionata");
+  },
+
+  loadCurrentTeam: () => {
+    const teamId = localStorage.getItem("currentTeamId");
+    const teamName = localStorage.getItem("currentTeamName");
+    const teamRole = localStorage.getItem("currentTeamRole");
+
+    if (teamId && teamName && teamRole) {
+      set({
+        currentTeamId: parseInt(teamId),
+        currentTeamName: teamName,
+        currentTeamRole: teamRole,
+      });
+      console.log("✅ Squadra caricata da localStorage:", teamName);
+      return true;
+    }
+    return false;
   },
 }));

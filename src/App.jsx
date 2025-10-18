@@ -7,6 +7,7 @@ import {
 } from "react-router-dom";
 import { useStore } from "./store/useStore";
 import { authService } from "./services/authService";
+import { teamService } from "./services/teamService";
 import Layout from "./components/Layout";
 import HomePage from "./pages/HomePage";
 import PlayerDetailPage from "./pages/PlayerDetailPage";
@@ -17,6 +18,9 @@ import UsersPage from "./pages/UsersPage";
 import DashboardPage from "./pages/DashboardPage";
 import PendingPage from "./pages/PendingPage";
 import PendingUsersPage from "./pages/PendingUsersPage";
+import TeamSelectionPage from "./pages/TeamSelectionPage";
+import CreateTeamPage from "./pages/CreateTeamPage";
+import JoinTeamPage from "./pages/JoinTeamPage";
 
 function App() {
   const [loading, setLoading] = useState(true);
@@ -24,8 +28,11 @@ function App() {
   const initializeDarkMode = useStore((state) => state.initializeDarkMode);
   const setCurrentUser = useStore((state) => state.setCurrentUser);
   const loadUserProfile = useStore((state) => state.loadUserProfile);
+  const loadCurrentTeam = useStore((state) => state.loadCurrentTeam);
   const isAuthenticated = useStore((state) => state.isAuthenticated);
   const userProfile = useStore((state) => state.userProfile);
+  const currentTeamId = useStore((state) => state.currentTeamId);
+  const currentTeamRole = useStore((state) => state.currentTeamRole);
 
   useEffect(() => {
     initializeDarkMode();
@@ -35,11 +42,11 @@ function App() {
       if (user) {
         console.log("✅ Utente autenticato:", user.email);
         setCurrentUser(user);
-
-        // IMPORTANTE: Aspetta che il profilo sia caricato prima di mostrare UI
         await loadUserProfile(user.uid);
 
-        // Piccolo delay per assicurarsi che lo stato sia aggiornato
+        // Carica squadra corrente da localStorage
+        loadCurrentTeam();
+
         await new Promise((resolve) => setTimeout(resolve, 100));
       } else {
         console.log("❌ Nessun utente autenticato");
@@ -49,7 +56,13 @@ function App() {
     });
 
     return () => unsubscribe();
-  }, [initializeDarkMode, initializeStore, setCurrentUser, loadUserProfile]);
+  }, [
+    initializeDarkMode,
+    initializeStore,
+    setCurrentUser,
+    loadUserProfile,
+    loadCurrentTeam,
+  ]);
 
   if (loading) {
     return (
@@ -65,30 +78,73 @@ function App() {
   return (
     <Router>
       <Routes>
-        {/* ✅ ROUTE PUBBLICHE (FUORI DAL LAYOUT) */}
+        {/* ✅ ROUTE PUBBLICHE */}
         <Route
           path="/login"
           element={
-            isAuthenticated ? <Navigate to="/" replace /> : <LoginPage />
+            isAuthenticated ? (
+              <Navigate to="/team-selection" replace />
+            ) : (
+              <LoginPage />
+            )
           }
         />
         <Route
           path="/register"
           element={
-            isAuthenticated ? <Navigate to="/" replace /> : <RegisterPage />
+            isAuthenticated ? (
+              <Navigate to="/team-selection" replace />
+            ) : (
+              <RegisterPage />
+            )
           }
         />
 
-        {/* ✅ ROUTE PROTETTE */}
+        {/* ✅ ROUTE TEAM SELECTION (utente autenticato senza squadra) */}
+        <Route
+          path="/team-selection"
+          element={
+            isAuthenticated ? (
+              <TeamSelectionPage />
+            ) : (
+              <Navigate to="/login" replace />
+            )
+          }
+        />
+        <Route
+          path="/create-team"
+          element={
+            isAuthenticated ? (
+              <CreateTeamPage />
+            ) : (
+              <Navigate to="/login" replace />
+            )
+          }
+        />
+        <Route
+          path="/join-team"
+          element={
+            isAuthenticated ? (
+              <JoinTeamPage />
+            ) : (
+              <Navigate to="/login" replace />
+            )
+          }
+        />
+
+        {/* ✅ ROUTE APP (utente autenticato CON squadra) */}
         <Route
           path="/*"
           element={
             isAuthenticated ? (
-              // Se utente è pending, mostra schermata attesa
-              userProfile?.role === "pending" ? (
+              // Se non ha squadra selezionata, vai a team-selection
+              !currentTeamId ? (
+                <Navigate to="/team-selection" replace />
+              ) : // Se ha ruolo pending nella squadra, mostra PendingPage
+              currentTeamRole === "pending" ? (
                 <PendingPage />
               ) : (
-                // Altrimenti mostra app normale con Layout
+                // Altrimenti mostra app normale
                 <Layout>
                   <Routes>
                     <Route path="/" element={<HomePage />} />
@@ -110,7 +166,6 @@ function App() {
                 </Layout>
               )
             ) : (
-              // Se non autenticato, redirect a login
               <Navigate to="/login" replace />
             )
           }
